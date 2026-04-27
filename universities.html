@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>มหาวิทยาลัย — Poetforio</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script>
+    const universities = getUniversities();
+    const faculties = getFaculties();
+    let selectedUni = null;
+
+    function render() {
+      const portfolios = getPortfolios({ status: 'published' });
+
+      document.getElementById('app').innerHTML = `
+        ${renderNavbar('universities')}
+        <div class="main-content">
+          <div style="background:var(--bg-secondary);border-bottom:1px solid var(--border-color);padding:var(--space-12) 0 var(--space-8)">
+            <div class="container">
+              <h1 style="font-family:var(--font-display);font-size:var(--text-3xl);font-weight:800">🏫 มหาวิทยาลัยไทย</h1>
+              <p style="color:var(--text-secondary);margin-top:var(--space-2)">เรียกดู Portfolio ตามมหาวิทยาลัยและคณะ</p>
+            </div>
+          </div>
+          <div class="container" style="padding:var(--space-8) var(--space-6) var(--space-16)">
+            ${!selectedUni ? `
+              <div class="grid-cols-2" style="max-width:900px">
+                ${universities.map(u => {
+                  const count = portfolios.filter(p => p.universityId === u.id).length;
+                  return `
+                  <div class="uni-card" onclick="selectUni('${u.id}')">
+                    <div class="uni-card-logo" style="font-size:2rem">${u.emoji}</div>
+                    <div class="uni-card-info" style="flex:1">
+                      <h3>${u.nameTh}</h3>
+                      <p>${u.nameEn} · ${u.province}</p>
+                    </div>
+                    <div>
+                      <span class="badge badge-primary">${count} Portfolio</span>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            ` : `
+              <button class="btn btn-ghost" onclick="selectedUni=null;render()" style="margin-bottom:var(--space-6)">← กลับ</button>
+              <div style="display:flex;align-items:center;gap:var(--space-4);margin-bottom:var(--space-8)">
+                <div style="width:64px;height:64px;background:var(--bg-secondary);border-radius:var(--radius-xl);display:flex;align-items:center;justify-content:center;font-size:2.5rem">${selectedUni.emoji}</div>
+                <div>
+                  <h2 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800">${selectedUni.nameTh}</h2>
+                  <p style="color:var(--text-secondary)">${selectedUni.nameEn} · ${selectedUni.province}</p>
+                </div>
+              </div>
+
+              <h3 style="font-weight:700;margin-bottom:var(--space-4)">📚 คณะ</h3>
+              <div style="display:flex;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-8)">
+                ${faculties.map(f => `
+                  <a href="browse.html?uni=${selectedUni.id}&faculty=${f.id}" class="chip">${f.icon} ${f.name}</a>
+                `).join('')}
+              </div>
+
+              <h3 style="font-weight:700;margin-bottom:var(--space-4)">🔥 Portfolio จาก ${selectedUni.abbr}</h3>
+              ${(() => {
+                const uniPortfolios = portfolios.filter(p => p.universityId === selectedUni.id);
+                if (!uniPortfolios.length) return '<div class="empty-state"><div class="empty-icon">📁</div><h3>ยังไม่มี Portfolio</h3><p>ยังไม่มี Portfolio จากมหาวิทยาลัยนี้</p></div>';
+                return '<div class="portfolio-grid" style="padding:0">' + uniPortfolios.map(p => renderPortfolioCard(p)).join('') + '</div>';
+              })()}
+            `}
+          </div>
+        </div>
+        ${renderFooter()}
+      `;
+    }
+
+    function selectUni(id) {
+      selectedUni = universities.find(u => u.id === id);
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>

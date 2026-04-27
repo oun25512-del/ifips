@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio Builder — Poetforio</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <style>
+    .builder-layout { display:flex; height:calc(100vh - 60px); margin-top:60px; }
+    .builder-sidebar { width:260px; background:var(--bg-primary); border-right:1px solid var(--border-color); overflow-y:auto; padding:var(--space-4); flex-shrink:0; }
+    .builder-canvas { flex:1; overflow-y:auto; background:var(--bg-secondary); padding:var(--space-8); }
+    .builder-props { width:300px; background:var(--bg-primary); border-left:1px solid var(--border-color); overflow-y:auto; padding:var(--space-4); flex-shrink:0; }
+    .builder-topbar { position:fixed; top:0; left:0; right:0; height:60px; background:var(--bg-primary); border-bottom:1px solid var(--border-color); display:flex; align-items:center; justify-content:space-between; padding:0 var(--space-6); z-index:var(--z-fixed); }
+    .builder-topbar-title input { border:none; background:none; font-size:var(--text-lg); font-weight:700; font-family:var(--font-display); width:300px; }
+    .builder-topbar-title input:focus { outline:none; border-bottom:2px solid var(--color-primary-400); }
+    .section-block { background:var(--bg-primary); border:2px solid var(--border-color); border-radius:var(--radius-xl); padding:var(--space-6); margin-bottom:var(--space-4); cursor:grab; transition:all var(--transition-fast); position:relative; }
+    .section-block:hover { border-color:var(--color-primary-300); box-shadow:var(--shadow-md); }
+    .section-block.active { border-color:var(--color-primary-500); box-shadow:0 0 0 3px rgba(59,130,246,0.15); }
+    .section-block.dragging { opacity:0.5; }
+    .section-block-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--space-4); }
+    .section-block-header h3 { font-size:var(--text-base); font-weight:700; display:flex; align-items:center; gap:var(--space-2); }
+    .drag-handle { cursor:grab; color:var(--text-tertiary); padding:var(--space-1); }
+    .drag-handle:active { cursor:grabbing; }
+    .sidebar-section-item { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4); border:1px solid var(--border-color); border-radius:var(--radius-lg); margin-bottom:var(--space-2); cursor:pointer; font-size:var(--text-sm); transition:all var(--transition-fast); }
+    .sidebar-section-item:hover { background:var(--color-primary-50); border-color:var(--color-primary-200); }
+    .sidebar-section-item.active { background:var(--color-primary-50); border-color:var(--color-primary-400); color:var(--color-primary-700); font-weight:600; }
+    .sidebar-section-item .drag-handle { margin-left:auto; }
+    .add-item-btn { display:flex; align-items:center; justify-content:center; gap:var(--space-2); padding:var(--space-3); border:2px dashed var(--border-color); border-radius:var(--radius-lg); color:var(--text-secondary); font-size:var(--text-sm); cursor:pointer; transition:all var(--transition-fast); width:100%; margin-top:var(--space-2); }
+    .add-item-btn:hover { border-color:var(--color-primary-300); color:var(--color-primary-600); background:var(--color-primary-50); }
+    @media (max-width:1024px) {
+      .builder-props { display:none; }
+      .builder-sidebar { width:200px; }
+    }
+    @media (max-width:768px) {
+      .builder-sidebar { display:none; }
+      .builder-canvas { padding:var(--space-4); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get('edit');
+    const templateId = params.get('template') || 't1';
+
+    const DEFAULT_SECTIONS = [
+      { id: 's1', type: 'about', title: 'เกี่ยวกับฉัน', icon: '👤', visible: true, content: '' },
+      { id: 's2', type: 'education', title: 'การศึกษา', icon: '🎓', visible: true, content: [] },
+      { id: 's3', type: 'projects', title: 'โปรเจกต์', icon: '💡', visible: true, content: [] },
+      { id: 's4', type: 'activities', title: 'กิจกรรม', icon: '🏃', visible: true, content: [] },
+      { id: 's5', type: 'awards', title: 'รางวัล', icon: '🏆', visible: true, content: [] },
+      { id: 's6', type: 'reflection', title: 'Reflection', icon: '📝', visible: true, content: '' },
+      { id: 's7', type: 'contact', title: 'ติดต่อ', icon: '📬', visible: true, content: {} }
+    ];
+
+    let state = {
+      title: 'Portfolio ของฉัน',
+      description: '',
+      sections: JSON.parse(JSON.stringify(DEFAULT_SECTIONS)),
+      activeSection: 's1',
+      templateId: templateId,
+      coverColor: '#3b82f6'
+    };
+
+    if (editId) {
+      const existing = Storage.get('portfolios', []).find(p => p.id === editId);
+      if (existing) {
+        state.title = existing.title;
+        state.description = existing.description || '';
+        state.coverColor = existing.coverColor || '#3b82f6';
+        state.templateId = existing.templateId || 't1';
+        if (existing.sections) {
+          state.sections = DEFAULT_SECTIONS.map(ds => {
+            const data = existing.sections[ds.type];
+            return { ...ds, content: data !== undefined ? data : ds.content };
+          });
+        }
+      }
+    }
+
+    function render() {
+      const activeSection = state.sections.find(s => s.id === state.activeSection) || state.sections[0];
+
+      document.getElementById('app').innerHTML = `
+        <div class="builder-topbar">
+          <div style="display:flex;align-items:center;gap:var(--space-4)">
+            <a href="dashboard.html" class="btn btn-ghost btn-sm">← กลับ</a>
+            <div class="builder-topbar-title">
+              <input type="text" value="${state.title}" onchange="state.title=this.value" placeholder="ชื่อ Portfolio">
+            </div>
+          </div>
+          <div style="display:flex;gap:var(--space-3)">
+            <button class="btn btn-secondary btn-sm" onclick="previewPortfolio()">👁 Preview</button>
+            <button class="btn btn-secondary btn-sm" onclick="saveDraft()">💾 บันทึก</button>
+            <button class="btn btn-primary btn-sm" onclick="publishPortfolio()">🚀 Publish</button>
+          </div>
+        </div>
+
+        <div class="builder-layout">
+          <!-- Sidebar: Section List -->
+          <div class="builder-sidebar">
+            <div style="font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-3);color:var(--text-secondary)">SECTIONS</div>
+            ${state.sections.map(s => `
+              <div class="sidebar-section-item ${s.id === state.activeSection ? 'active' : ''}" onclick="selectSection('${s.id}')" draggable="true" ondragstart="dragStart(event,'${s.id}')" ondragover="dragOver(event)" ondrop="dropSection(event,'${s.id}')">
+                <span>${s.icon}</span> ${s.title}
+                <span class="drag-handle">⠿</span>
+              </div>
+            `).join('')}
+            <button class="add-item-btn" onclick="addCustomSection()">+ เพิ่ม Section</button>
+          </div>
+
+          <!-- Canvas -->
+          <div class="builder-canvas">
+            <div style="max-width:800px;margin:0 auto">
+              ${renderSectionEditor(activeSection)}
+            </div>
+          </div>
+
+          <!-- Properties Panel -->
+          <div class="builder-props">
+            <div style="font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-4);color:var(--text-secondary)">PROPERTIES</div>
+            <div class="input-group" style="margin-bottom:var(--space-4)">
+              <label>Section Title</label>
+              <input class="input" value="${activeSection.title}" onchange="updateSectionTitle('${activeSection.id}', this.value)">
+            </div>
+            <div class="input-group" style="margin-bottom:var(--space-4)">
+              <label>แสดง Section นี้</label>
+              <div class="switch ${activeSection.visible ? 'active' : ''}" onclick="toggleVisibility('${activeSection.id}')"></div>
+            </div>
+            <div class="input-group" style="margin-bottom:var(--space-4)">
+              <label>สีปก</label>
+              <input type="color" class="input" value="${state.coverColor}" onchange="state.coverColor=this.value" style="height:44px;padding:var(--space-1)">
+            </div>
+            <div class="input-group">
+              <label>คำอธิบาย Portfolio</label>
+              <textarea class="textarea" rows="3" onchange="state.description=this.value" placeholder="อธิบายสั้น ๆ เกี่ยวกับ Portfolio">${state.description}</textarea>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSectionEditor(section) {
+      const s = section;
+      let editor = '';
+      switch (s.type) {
+        case 'about':
+          editor = `<textarea class="textarea" style="min-height:200px" onchange="updateContent('${s.id}', this.value)" placeholder="เขียนเกี่ยวกับตัวคุณ...">${s.content || ''}</textarea>`;
+          break;
+        case 'education':
+          const edu = Array.isArray(s.content) ? s.content : [];
+          editor = edu.map((e, i) => `
+            <div style="padding:var(--space-4);background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-lg);margin-bottom:var(--space-3)">
+              <div style="display:flex;gap:var(--space-3);margin-bottom:var(--space-3)">
+                <input class="input" placeholder="ชื่อสถาบัน" value="${e.school||''}" onchange="updateListItem('${s.id}',${i},'school',this.value)" style="flex:1">
+                <button class="btn btn-ghost btn-sm" onclick="removeListItem('${s.id}',${i})" style="color:var(--color-danger)">✕</button>
+              </div>
+              <div style="display:flex;gap:var(--space-3)">
+                <input class="input" placeholder="สาขา/ระดับ" value="${e.degree||''}" onchange="updateListItem('${s.id}',${i},'degree',this.value)" style="flex:1">
+                <input class="input" placeholder="ปี" value="${e.year||''}" onchange="updateListItem('${s.id}',${i},'year',this.value)" style="width:120px">
+                <input class="input" placeholder="GPA" value="${e.gpa||''}" onchange="updateListItem('${s.id}',${i},'gpa',this.value)" style="width:80px">
+              </div>
+            </div>
+          `).join('') + `<button class="add-item-btn" onclick="addListItem('${s.id}',{school:'',degree:'',year:'',gpa:''})">+ เพิ่มการศึกษา</button>`;
+          break;
+        case 'projects':
+          const projs = Array.isArray(s.content) ? s.content : [];
+          editor = projs.map((p, i) => `
+            <div style="padding:var(--space-4);background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-lg);margin-bottom:var(--space-3)">
+              <div style="display:flex;justify-content:space-between;margin-bottom:var(--space-3)">
+                <input class="input" placeholder="ชื่อโปรเจกต์" value="${p.title||''}" onchange="updateListItem('${s.id}',${i},'title',this.value)" style="flex:1;margin-right:var(--space-3)">
+                <button class="btn btn-ghost btn-sm" onclick="removeListItem('${s.id}',${i})" style="color:var(--color-danger)">✕</button>
+              </div>
+              <textarea class="textarea" rows="2" placeholder="รายละเอียด" onchange="updateListItem('${s.id}',${i},'desc',this.value)">${p.desc||''}</textarea>
+              <input class="input" placeholder="Tags (คั่นด้วย ,)" value="${(p.tags||[]).join(', ')}" onchange="updateListItem('${s.id}',${i},'tags',this.value.split(',').map(t=>t.trim()).filter(Boolean))" style="margin-top:var(--space-3)">
+            </div>
+          `).join('') + `<button class="add-item-btn" onclick="addListItem('${s.id}',{title:'',desc:'',tags:[]})">+ เพิ่มโปรเจกต์</button>`;
+          break;
+        case 'activities':
+        case 'awards':
+          const items = Array.isArray(s.content) ? s.content : [];
+          editor = items.map((a, i) => `
+            <div style="display:flex;gap:var(--space-3);margin-bottom:var(--space-3)">
+              <input class="input" value="${a}" onchange="updateStringListItem('${s.id}',${i},this.value)" style="flex:1">
+              <button class="btn btn-ghost btn-sm" onclick="removeListItem('${s.id}',${i})" style="color:var(--color-danger)">✕</button>
+            </div>
+          `).join('') + `<button class="add-item-btn" onclick="addStringListItem('${s.id}')">+ เพิ่ม${s.type === 'activities' ? 'กิจกรรม' : 'รางวัล'}</button>`;
+          break;
+        case 'reflection':
+          editor = `
+            <textarea class="textarea" style="min-height:250px;font-size:var(--text-lg);line-height:var(--leading-relaxed)" onchange="updateContent('${s.id}', this.value)" placeholder="เขียน Reflection ของคุณที่นี่...">${s.content || ''}</textarea>
+            <p style="font-size:var(--text-xs);color:var(--text-tertiary);margin-top:var(--space-2)">💡 เขียนสิ่งที่คุณเรียนรู้ ประสบการณ์ที่สำคัญ และเป้าหมายในอนาคต</p>`;
+          break;
+        case 'contact':
+          const c = typeof s.content === 'object' ? s.content : {};
+          editor = `
+            <div class="input-group" style="margin-bottom:var(--space-4)"><label>📧 Email</label><input class="input" value="${c.email||''}" onchange="updateContactField('${s.id}','email',this.value)" placeholder="you@example.com"></div>
+            <div class="input-group" style="margin-bottom:var(--space-4)"><label>🔗 LinkedIn</label><input class="input" value="${c.linkedin||''}" onchange="updateContactField('${s.id}','linkedin',this.value)" placeholder="linkedin.com/in/..."></div>
+            <div class="input-group" style="margin-bottom:var(--space-4)"><label>🐙 GitHub</label><input class="input" value="${c.github||''}" onchange="updateContactField('${s.id}','github',this.value)" placeholder="github.com/..."></div>
+            <div class="input-group"><label>📱 โทรศัพท์</label><input class="input" value="${c.phone||''}" onchange="updateContactField('${s.id}','phone',this.value)" placeholder="08x-xxx-xxxx"></div>`;
+          break;
+        default:
+          editor = `<textarea class="textarea" style="min-height:200px" onchange="updateContent('${s.id}', this.value)" placeholder="เนื้อหา...">${s.content || ''}</textarea>`;
+      }
+
+      return `
+        <div class="section-block active">
+          <div class="section-block-header">
+            <h3>${s.icon} ${s.title}</h3>
+          </div>
+          ${editor}
+        </div>`;
+    }
+
+    function selectSection(id) { state.activeSection = id; render(); }
+    function updateContent(id, val) { state.sections.find(s => s.id === id).content = val; }
+    function updateSectionTitle(id, val) { state.sections.find(s => s.id === id).title = val; render(); }
+    function toggleVisibility(id) { const s = state.sections.find(s => s.id === id); s.visible = !s.visible; render(); }
+
+    function updateListItem(sectionId, idx, key, val) {
+      const s = state.sections.find(s => s.id === sectionId);
+      if (Array.isArray(s.content) && s.content[idx]) s.content[idx][key] = val;
+    }
+    function addListItem(sectionId, template) {
+      const s = state.sections.find(s => s.id === sectionId);
+      if (!Array.isArray(s.content)) s.content = [];
+      s.content.push({...template});
+      render();
+    }
+    function removeListItem(sectionId, idx) {
+      const s = state.sections.find(s => s.id === sectionId);
+      if (Array.isArray(s.content)) { s.content.splice(idx, 1); render(); }
+    }
+    function addStringListItem(sectionId) {
+      const s = state.sections.find(s => s.id === sectionId);
+      if (!Array.isArray(s.content)) s.content = [];
+      s.content.push('');
+      render();
+    }
+    function updateStringListItem(sectionId, idx, val) {
+      const s = state.sections.find(s => s.id === sectionId);
+      if (Array.isArray(s.content)) s.content[idx] = val;
+    }
+    function updateContactField(sectionId, key, val) {
+      const s = state.sections.find(s => s.id === sectionId);
+      if (typeof s.content !== 'object' || Array.isArray(s.content)) s.content = {};
+      s.content[key] = val;
+    }
+    function addCustomSection() {
+      const title = prompt('ชื่อ Section ใหม่:');
+      if (!title) return;
+      state.sections.push({ id: 's' + Date.now(), type: 'custom', title, icon: '📋', visible: true, content: '' });
+      render();
+    }
+
+    // Drag & Drop
+    let dragId = null;
+    function dragStart(e, id) { dragId = id; e.dataTransfer.effectAllowed = 'move'; }
+    function dragOver(e) { e.preventDefault(); }
+    function dropSection(e, targetId) {
+      e.preventDefault();
+      if (!dragId || dragId === targetId) return;
+      const fromIdx = state.sections.findIndex(s => s.id === dragId);
+      const toIdx = state.sections.findIndex(s => s.id === targetId);
+      const [moved] = state.sections.splice(fromIdx, 1);
+      state.sections.splice(toIdx, 0, moved);
+      dragId = null;
+      render();
+    }
+
+    function buildPortfolioData(status) {
+      const sections = {};
+      state.sections.forEach(s => { sections[s.type] = s.content; });
+      return {
+        id: editId || 'p' + Date.now(),
+        slug: generateSlug(state.title),
+        title: state.title,
+        description: state.description,
+        userName: user.fullName || 'User',
+        userId: user.id,
+        universityId: user.universityId || '',
+        facultyId: '',
+        templateId: state.templateId,
+        coverColor: state.coverColor,
+        purpose: 'showcase',
+        status: status,
+        viewCount: 0,
+        tags: [],
+        sections: sections
+      };
+    }
+
+    function saveDraft() {
+      savePortfolio(buildPortfolioData('draft'));
+      showToast('💾 บันทึก Draft สำเร็จ!');
+    }
+    function publishPortfolio() {
+      savePortfolio(buildPortfolioData('published'));
+      showToast('🚀 เผยแพร่ Portfolio สำเร็จ!');
+      setTimeout(() => window.location.href = 'dashboard.html', 1500);
+    }
+    function previewPortfolio() {
+      const data = buildPortfolioData('draft');
+      savePortfolio(data);
+      window.open('portfolio.html?slug=' + data.slug, '_blank');
+    }
+
+    render();
+  </script>
+</body>
+</html>

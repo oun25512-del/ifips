@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Templates — Poetforio</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script>
+    const templates = getTemplates();
+    let activeCategory = 'all';
+
+    function render() {
+      const filtered = activeCategory === 'all' ? templates : templates.filter(t => t.category === activeCategory);
+      document.getElementById('app').innerHTML = `
+        ${renderNavbar('templates')}
+        <div class="main-content">
+          <div style="background:var(--bg-secondary);border-bottom:1px solid var(--border-color);padding:var(--space-12) 0 var(--space-8)">
+            <div class="container">
+              <div class="section-header" style="margin-bottom:var(--space-6)">
+                <h1 style="font-family:var(--font-display);font-size:var(--text-3xl);font-weight:800">📋 Template Showcase</h1>
+                <p>เลือก Template ที่เหมาะกับสาขาของคุณ แล้วเริ่มสร้าง Portfolio ได้เลย</p>
+              </div>
+              <div class="tabs" style="justify-content:center">
+                <button class="tab ${activeCategory === 'all' ? 'active' : ''}" onclick="setCategory('all')">ทั้งหมด</button>
+                <button class="tab ${activeCategory === 'engineering' ? 'active' : ''}" onclick="setCategory('engineering')">⚙️ Engineering</button>
+                <button class="tab ${activeCategory === 'art' ? 'active' : ''}" onclick="setCategory('art')">🎨 Art & Design</button>
+                <button class="tab ${activeCategory === 'business' ? 'active' : ''}" onclick="setCategory('business')">💼 Business</button>
+                <button class="tab ${activeCategory === 'education' ? 'active' : ''}" onclick="setCategory('education')">📚 Education</button>
+                <button class="tab ${activeCategory === 'general' ? 'active' : ''}" onclick="setCategory('general')">✨ General</button>
+              </div>
+            </div>
+          </div>
+          <div class="container" style="padding-top:var(--space-8);padding-bottom:var(--space-16)">
+            <div class="grid-cols-3">
+              ${filtered.map(t => `
+                <div class="template-card animate-fade-in-up">
+                  <div class="template-card-preview" style="background:linear-gradient(135deg, ${t.color}15, ${t.color}35)">
+                    <span style="font-size:5rem">${t.icon}</span>
+                  </div>
+                  <div class="template-card-body">
+                    <h3>${t.name}</h3>
+                    <p>${t.desc}</p>
+                    <div class="template-card-footer">
+                      <span class="badge ${t.premium ? 'badge-warning' : 'badge-primary'}">${t.premium ? '⭐ Premium' : '✅ ฟรี'}</span>
+                      <a href="builder.html?template=${t.id}" class="btn btn-primary btn-sm">ใช้ Template →</a>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+        ${renderFooter()}
+      `;
+    }
+
+    function setCategory(cat) { activeCategory = cat; render(); }
+    render();
+  </script>
+</body>
+</html>

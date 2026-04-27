@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ค้นหาและเรียกดู Portfolio จากนักศึกษาทั่วประเทศไทย">
+  <title>ค้นหา Portfolio — Poetforio</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    let activeUni = params.get('uni') || '';
+    let activeFac = params.get('faculty') || '';
+    let searchQuery = params.get('search') || '';
+
+    const universities = getUniversities();
+    const faculties = getFaculties();
+
+    function renderPage() {
+      const filters = { status: 'published' };
+      if (activeUni) filters.university = activeUni;
+      if (activeFac) filters.faculty = activeFac;
+      if (searchQuery) filters.search = searchQuery;
+      const results = getPortfolios(filters);
+
+      document.getElementById('app').innerHTML = `
+        ${renderNavbar('browse')}
+        <div class="main-content">
+          <div class="browse-header">
+            <div class="container">
+              <h1 style="font-family:var(--font-display);font-size:var(--text-3xl);font-weight:800">🔍 ค้นหา Portfolio</h1>
+              <p style="color:var(--text-secondary);margin-top:var(--space-2)">ค้นพบ Portfolio จากนักศึกษาทั่วประเทศ</p>
+              <div style="margin-top:var(--space-6);max-width:560px">
+                <input type="text" class="input input-lg input-search" placeholder="ค้นหา portfolio, ชื่อ, สาขา..." value="${searchQuery}" id="searchInput">
+              </div>
+              <div class="browse-filters">
+                <span style="font-size:var(--text-sm);font-weight:600;color:var(--text-secondary)">กรอง:</span>
+                <select class="input" style="width:auto;min-width:180px" id="uniFilter" onchange="setUniFilter(this.value)">
+                  <option value="">🏫 ทุกมหาวิทยาลัย</option>
+                  ${universities.map(u => `<option value="${u.id}" ${activeUni === u.id ? 'selected' : ''}>${u.abbr} — ${u.nameTh}</option>`).join('')}
+                </select>
+                <select class="input" style="width:auto;min-width:160px" id="facFilter" onchange="setFacFilter(this.value)">
+                  <option value="">📚 ทุกคณะ</option>
+                  ${faculties.map(f => `<option value="${f.id}" ${activeFac === f.id ? 'selected' : ''}>${f.icon} ${f.name}</option>`).join('')}
+                </select>
+                ${(activeUni || activeFac || searchQuery) ? `<button class="btn btn-ghost btn-sm" onclick="clearFilters()">✕ ล้างตัวกรอง</button>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="container">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-6) 0 var(--space-4)">
+              <span style="font-size:var(--text-sm);color:var(--text-secondary)">พบ ${results.length} portfolio</span>
+            </div>
+            ${results.length ? `
+              <div class="portfolio-grid" style="padding-top:0">
+                ${results.map(p => renderPortfolioCard(p)).join('')}
+              </div>
+            ` : `
+              <div class="empty-state">
+                <div class="empty-icon">🔍</div>
+                <h3>ไม่พบ Portfolio</h3>
+                <p>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p>
+                <button class="btn btn-secondary" onclick="clearFilters()">ล้างตัวกรอง</button>
+              </div>
+            `}
+          </div>
+        </div>
+        ${renderFooter()}
+      `;
+
+      document.getElementById('searchInput')?.addEventListener('input', debounce(e => {
+        searchQuery = e.target.value.trim();
+        renderPage();
+      }, 300));
+    }
+
+    function setUniFilter(v) { activeUni = v; renderPage(); }
+    function setFacFilter(v) { activeFac = v; renderPage(); }
+    function clearFilters() { activeUni = ''; activeFac = ''; searchQuery = ''; history.replaceState(null, '', 'browse.html'); renderPage(); }
+    function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+    renderPage();
+  </script>
+</body>
+</html>

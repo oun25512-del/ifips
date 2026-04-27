@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — Poetforio</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script>
+    const user = getCurrentUser();
+    let activeTab = 'overview';
+
+    function renderAdmin() {
+      const allPortfolios = Storage.get('portfolios', []);
+      const allUsers = Storage.get('users', []);
+      const published = allPortfolios.filter(p => p.status === 'published');
+      const pending = allPortfolios.filter(p => p.status === 'pending');
+      const drafts = allPortfolios.filter(p => p.status === 'draft');
+      const totalViews = allPortfolios.reduce((s, p) => s + (p.viewCount || 0), 0);
+      const universities = getUniversities();
+      const templates = getTemplates();
+
+      document.getElementById('app').innerHTML = `
+        ${renderNavbar()}
+        <div class="sidebar">
+          <div style="margin-bottom:var(--space-6);padding:var(--space-4);background:var(--gradient-primary);border-radius:var(--radius-xl);color:#fff;text-align:center">
+            <div style="font-size:var(--text-xs);opacity:0.8;margin-bottom:var(--space-1)">ADMIN PANEL</div>
+            <div style="font-weight:800;font-size:var(--text-lg)">Poetforio</div>
+          </div>
+          <nav class="sidebar-nav">
+            <button class="sidebar-link ${activeTab === 'overview' ? 'active' : ''}" onclick="setTab('overview')"><span class="link-icon">📊</span> Overview</button>
+            <button class="sidebar-link ${activeTab === 'users' ? 'active' : ''}" onclick="setTab('users')"><span class="link-icon">👥</span> Users</button>
+            <button class="sidebar-link ${activeTab === 'portfolios' ? 'active' : ''}" onclick="setTab('portfolios')"><span class="link-icon">📁</span> Portfolios</button>
+            <button class="sidebar-link ${activeTab === 'reviews' ? 'active' : ''}" onclick="setTab('reviews')"><span class="link-icon">✅</span> Reviews <span class="badge badge-warning" style="margin-left:auto">${pending.length}</span></button>
+            <button class="sidebar-link ${activeTab === 'templates' ? 'active' : ''}" onclick="setTab('templates')"><span class="link-icon">📋</span> Templates</button>
+            <button class="sidebar-link ${activeTab === 'universities' ? 'active' : ''}" onclick="setTab('universities')"><span class="link-icon">🏫</span> Universities</button>
+            <div class="sidebar-section"></div>
+            <a href="dashboard.html" class="sidebar-link"><span class="link-icon">↩️</span> Back to Dashboard</a>
+          </nav>
+        </div>
+        <div class="main-with-sidebar">
+          <div style="padding:var(--space-8)">
+            ${activeTab === 'overview' ? renderOverview(allPortfolios, allUsers, totalViews, published, pending, drafts) : ''}
+            ${activeTab === 'users' ? renderUsers(allUsers) : ''}
+            ${activeTab === 'portfolios' ? renderPortfolios(allPortfolios) : ''}
+            ${activeTab === 'reviews' ? renderReviews(pending, allPortfolios) : ''}
+            ${activeTab === 'templates' ? renderTemplates(templates) : ''}
+            ${activeTab === 'universities' ? renderUniversities(universities) : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOverview(all, users, views, pub, pending, drafts) {
+      return `
+        <h1 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800;margin-bottom:var(--space-6)">📊 Admin Overview</h1>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:var(--color-primary-100);color:var(--color-primary-600)">👥</div>
+            <div class="stat-value">${users.length}</div>
+            <div class="stat-label">Total Users</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(16,185,129,0.1);color:var(--color-success)">📁</div>
+            <div class="stat-value">${all.length}</div>
+            <div class="stat-label">Total Portfolios</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(245,158,11,0.1);color:var(--color-warning)">👁</div>
+            <div class="stat-value">${views.toLocaleString()}</div>
+            <div class="stat-label">Total Views</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:var(--color-accent-100);color:var(--color-accent-600)">⏳</div>
+            <div class="stat-value">${pending.length}</div>
+            <div class="stat-label">Pending Reviews</div>
+          </div>
+        </div>
+        <div class="grid-cols-2" style="margin-top:var(--space-8)">
+          <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:var(--space-6)">
+            <h3 style="font-weight:700;margin-bottom:var(--space-4)">📊 Portfolio Status</h3>
+            <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span>🟢 Published</span><span class="badge badge-success">${pub.length}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center"><span>📝 Drafts</span><span class="badge badge-warning">${drafts.length}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center"><span>⏳ Pending</span><span class="badge badge-accent">${pending.length}</span></div>
+            </div>
+          </div>
+          <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:var(--space-6)">
+            <h3 style="font-weight:700;margin-bottom:var(--space-4)">🔥 Top Portfolios</h3>
+            <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+              ${all.sort((a,b) => (b.viewCount||0) - (a.viewCount||0)).slice(0,5).map((p,i) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:var(--text-sm)">
+                  <span>${i+1}. ${p.title.substring(0,30)}</span><span style="color:var(--text-secondary)">👁 ${(p.viewCount||0).toLocaleString()}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderUsers(users) {
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-6)">
+          <h1 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800">👥 User Management</h1>
+          <span class="badge badge-primary">${users.length} users</span>
+        </div>
+        ${users.length ? `
+          <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-xl);overflow:hidden">
+            <table style="width:100%;border-collapse:collapse;font-size:var(--text-sm)">
+              <thead><tr style="background:var(--bg-secondary);text-align:left">
+                <th style="padding:var(--space-4)">User</th>
+                <th style="padding:var(--space-4)">Email</th>
+                <th style="padding:var(--space-4)">Role</th>
+                <th style="padding:var(--space-4)">Actions</th>
+              </tr></thead>
+              <tbody>
+                ${users.map(u => `<tr style="border-top:1px solid var(--border-color)">
+                  <td style="padding:var(--space-4)"><div style="display:flex;align-items:center;gap:var(--space-3)"><div class="avatar avatar-sm">${(u.fullName||'U').charAt(0)}</div>${u.fullName||'User'}</div></td>
+                  <td style="padding:var(--space-4);color:var(--text-secondary)">${u.email}</td>
+                  <td style="padding:var(--space-4)"><span class="badge ${u.role === 'admin' ? 'badge-accent' : 'badge-primary'}">${u.role||'student'}</span></td>
+                  <td style="padding:var(--space-4)"><button class="btn btn-ghost btn-sm">View</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '<div class="empty-state"><div class="empty-icon">👥</div><h3>No users yet</h3></div>'}`;
+    }
+
+    function renderPortfolios(portfolios) {
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-6)">
+          <h1 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800">📁 All Portfolios</h1>
+        </div>
+        <div class="portfolio-list">
+          ${portfolios.map(p => `
+            <div class="portfolio-list-item">
+              <div class="portfolio-list-left">
+                <div class="portfolio-list-thumb" style="background:linear-gradient(135deg,${p.coverColor||'#3b82f6'}33,${p.coverColor||'#3b82f6'}66);display:flex;align-items:center;justify-content:center">📄</div>
+                <div>
+                  <div style="font-weight:700">${p.title}</div>
+                  <div style="font-size:var(--text-xs);color:var(--text-secondary)">${p.userName||'User'} · 👁 ${(p.viewCount||0).toLocaleString()}</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:var(--space-3)">
+                <span class="badge ${p.status === 'published' ? 'badge-success' : p.status === 'draft' ? 'badge-warning' : 'badge-accent'}">${p.status}</span>
+                <a href="portfolio.html?slug=${p.slug}" class="btn btn-ghost btn-sm">👁</a>
+                <button class="btn btn-ghost btn-sm" onclick="adminDelete('${p.id}')" style="color:var(--color-danger)">🗑️</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    function renderReviews(pending, all) {
+      return `
+        <h1 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800;margin-bottom:var(--space-6)">✅ Portfolio Reviews</h1>
+        ${pending.length ? pending.map(p => `
+          <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:var(--space-6);margin-bottom:var(--space-4)">
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:var(--space-4)">
+              <div><h3 style="font-weight:700">${p.title}</h3><p style="font-size:var(--text-sm);color:var(--text-secondary)">${p.userName||'User'}</p></div>
+              <span class="badge badge-warning">⏳ Pending</span>
+            </div>
+            <div style="display:flex;gap:var(--space-3)">
+              <button class="btn btn-primary btn-sm" onclick="approvePortfolio('${p.id}')">✅ Approve</button>
+              <button class="btn btn-danger btn-sm" onclick="rejectPortfolio('${p.id}')">❌ Reject</button>
+              <a href="portfolio.html?slug=${p.slug}" class="btn btn-secondary btn-sm" target="_blank">👁 Preview</a>
+            </div>
+          </div>
+        `).join('') : '<div class="empty-state"><div class="empty-icon">✅</div><h3>ไม่มี Portfolio รอ Review</h3><p>ทุกอย่างเรียบร้อย!</p></div>'}`;
+    }
+
+    function renderTemplates(templates) {
+      return `
+        <h1 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800;margin-bottom:var(--space-6)">📋 Manage Templates</h1>
+        <div class="grid-cols-3">
+          ${templates.map(t => `
+            <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:var(--space-5)">
+              <div style="font-size:2rem;margin-bottom:var(--space-3)">${t.icon}</div>
+              <h3 style="font-weight:700">${t.name}</h3>
+              <p style="font-size:var(--text-sm);color:var(--text-secondary);margin:var(--space-2) 0">${t.desc}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-3)">
+                <span class="badge ${t.premium ? 'badge-warning' : 'badge-primary'}">${t.premium ? 'Premium' : 'Free'}</span>
+                <span style="font-size:var(--text-xs);color:var(--text-tertiary)">${t.category}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    function renderUniversities(unis) {
+      return `
+        <h1 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800;margin-bottom:var(--space-6)">🏫 University Database</h1>
+        <div style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-xl);overflow:hidden">
+          <table style="width:100%;border-collapse:collapse;font-size:var(--text-sm)">
+            <thead><tr style="background:var(--bg-secondary);text-align:left">
+              <th style="padding:var(--space-4)"></th>
+              <th style="padding:var(--space-4)">ชื่อ</th>
+              <th style="padding:var(--space-4)">ตัวย่อ</th>
+              <th style="padding:var(--space-4)">จังหวัด</th>
+            </tr></thead>
+            <tbody>
+              ${unis.map(u => `<tr style="border-top:1px solid var(--border-color)">
+                <td style="padding:var(--space-4);font-size:1.5rem">${u.emoji}</td>
+                <td style="padding:var(--space-4);font-weight:600">${u.nameTh}</td>
+                <td style="padding:var(--space-4)">${u.abbr}</td>
+                <td style="padding:var(--space-4);color:var(--text-secondary)">${u.province}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function setTab(tab) { activeTab = tab; renderAdmin(); }
+    function approvePortfolio(id) {
+      const portfolios = Storage.get('portfolios', []);
+      const p = portfolios.find(x => x.id === id);
+      if (p) { p.status = 'published'; p.publishedAt = new Date().toISOString(); Storage.set('portfolios', portfolios); showToast('✅ Portfolio approved!'); renderAdmin(); }
+    }
+    function rejectPortfolio(id) {
+      const portfolios = Storage.get('portfolios', []);
+      const p = portfolios.find(x => x.id === id);
+      if (p) { p.status = 'rejected'; Storage.set('portfolios', portfolios); showToast('❌ Portfolio rejected'); renderAdmin(); }
+    }
+    function adminDelete(id) {
+      if (confirm('Delete this portfolio?')) { deletePortfolio(id); showToast('🗑️ Portfolio deleted'); renderAdmin(); }
+    }
+
+    renderAdmin();
+  </script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Poetforio — แพลตฟอร์มสร้าง Portfolio สำหรับนักศึกษาไทย TCAS สมัครงาน โชว์ผลงาน">
+  <title>Poetforio — สร้าง Portfolio ที่โดดเด่น</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script>
+    const portfolios = getPortfolios({ status: 'published' });
+    const universities = getUniversities();
+    const templates = getTemplates();
+
+    document.getElementById('app').innerHTML = `
+      ${renderNavbar('home')}
+
+      <!-- HERO -->
+      <section class="hero">
+        <div class="hero-orbs">
+          <div class="hero-orb hero-orb-1"></div>
+          <div class="hero-orb hero-orb-2"></div>
+          <div class="hero-orb hero-orb-3"></div>
+        </div>
+        <div class="hero-content">
+          <div class="hero-badge">✨ แพลตฟอร์ม Portfolio อันดับ 1 สำหรับนักศึกษาไทย</div>
+          <h1>สร้าง <span class="text-gradient">Portfolio</span><br>ที่โดดเด่น</h1>
+          <p>สำหรับ TCAS · สมัครงาน · โชว์ผลงาน<br>ใช้งานง่าย สวยงาม พร้อมใช้จริง</p>
+          <div class="hero-search">
+            <input type="text" class="input input-lg" placeholder="🔍 ค้นหา portfolio, มหาวิทยาลัย, สาขา..." id="heroSearch">
+            <button class="btn btn-primary btn-lg" onclick="handleHeroSearch()">ค้นหา</button>
+          </div>
+          <div class="hero-chips">
+            ${universities.slice(0, 5).map(u => `<button class="chip" onclick="window.location.href='browse.html?uni=${u.id}'">${u.emoji} ${u.abbr}</button>`).join('')}
+          </div>
+          <div style="margin-top:var(--space-8)">
+            <a href="register.html" class="btn btn-primary btn-lg" style="font-size:var(--text-lg);padding:var(--space-5) var(--space-10)">
+              สร้าง Portfolio ฟรี →
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURED PORTFOLIOS -->
+      <section class="section" style="background:var(--bg-secondary)">
+        <div class="container">
+          <div class="section-header observe">
+            <h2>🔥 Portfolio ยอดนิยม</h2>
+            <p>ผลงานที่ได้รับความสนใจมากที่สุดจากนักศึกษาทั่วประเทศ</p>
+          </div>
+          <div class="portfolio-grid">
+            ${portfolios.sort((a, b) => b.viewCount - a.viewCount).map(p => `<div class="observe">${renderPortfolioCard(p)}</div>`).join('')}
+          </div>
+          <div style="text-align:center;margin-top:var(--space-8)">
+            <a href="browse.html" class="btn btn-secondary btn-lg">ดูทั้งหมด →</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- TEMPLATES -->
+      <section class="section">
+        <div class="container">
+          <div class="section-header observe">
+            <h2>📋 เลือก Template ตามสาย</h2>
+            <p>Template ที่ออกแบบมาโดยเฉพาะสำหรับแต่ละสาขาวิชา</p>
+          </div>
+          <div class="tabs" style="justify-content:center;margin-bottom:var(--space-8)" id="templateTabs">
+            <button class="tab active" onclick="filterTemplates('all', this)">ทั้งหมด</button>
+            <button class="tab" onclick="filterTemplates('engineering', this)">⚙️ Engineering</button>
+            <button class="tab" onclick="filterTemplates('art', this)">🎨 Art & Design</button>
+            <button class="tab" onclick="filterTemplates('business', this)">💼 Business</button>
+            <button class="tab" onclick="filterTemplates('education', this)">📚 Education</button>
+          </div>
+          <div class="grid-cols-3" id="templateGrid">
+            ${templates.map(t => `
+              <div class="template-card observe">
+                <div class="template-card-preview" style="background:linear-gradient(135deg, ${t.color}22, ${t.color}44)">
+                  <span style="font-size:4rem">${t.icon}</span>
+                </div>
+                <div class="template-card-body">
+                  <h3>${t.name}</h3>
+                  <p>${t.desc}</p>
+                  <div class="template-card-footer">
+                    <span class="badge ${t.premium ? 'badge-warning' : 'badge-primary'}">${t.premium ? '⭐ Premium' : 'ฟรี'}</span>
+                    <a href="builder.html?template=${t.id}" class="btn btn-sm btn-secondary">ใช้ Template</a>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>
+
+      <!-- UNIVERSITIES -->
+      <section class="section" style="background:var(--bg-secondary)">
+        <div class="container">
+          <div class="section-header observe">
+            <h2>🏫 มหาวิทยาลัยชั้นนำ</h2>
+            <p>ดู Portfolio จากนักศึกษามหาวิทยาลัยชื่อดังทั่วประเทศ</p>
+          </div>
+          <div class="grid-cols-2" style="max-width:800px;margin:0 auto">
+            ${universities.slice(0, 8).map(u => `
+              <a href="browse.html?uni=${u.id}" class="uni-card observe">
+                <div class="uni-card-logo">${u.emoji}</div>
+                <div class="uni-card-info">
+                  <h3>${u.nameTh}</h3>
+                  <p>${u.nameEn} · ${u.province}</p>
+                </div>
+              </a>
+            `).join('')}
+          </div>
+          <div style="text-align:center;margin-top:var(--space-8)">
+            <a href="universities.html" class="btn btn-secondary btn-lg">ดูทั้งหมด →</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="section" style="background:var(--gradient-hero);text-align:center;position:relative;overflow:hidden">
+        <div class="hero-orbs"><div class="hero-orb hero-orb-1"></div><div class="hero-orb hero-orb-2"></div></div>
+        <div class="container" style="position:relative;z-index:2">
+          <h2 style="font-family:var(--font-display);font-size:var(--text-4xl);font-weight:900;color:#fff;margin-bottom:var(--space-4)">
+            พร้อมสร้าง Portfolio ของคุณแล้วหรือยัง?
+          </h2>
+          <p style="color:var(--color-gray-400);font-size:var(--text-lg);margin-bottom:var(--space-8);max-width:500px;margin-left:auto;margin-right:auto">
+            เริ่มต้นฟรี ไม่มีค่าใช้จ่าย สร้าง Portfolio สวย ๆ ได้ในไม่กี่นาที
+          </p>
+          <a href="register.html" class="btn btn-primary btn-lg" style="font-size:var(--text-lg);padding:var(--space-5) var(--space-12)">
+            เริ่มเลย — ฟรี! 🚀
+          </a>
+        </div>
+      </section>
+
+      ${renderFooter()}
+    `;
+
+    function handleHeroSearch() {
+      const q = document.getElementById('heroSearch').value.trim();
+      if (q) window.location.href = 'browse.html?search=' + encodeURIComponent(q);
+    }
+    document.getElementById('heroSearch')?.addEventListener('keypress', e => { if (e.key === 'Enter') handleHeroSearch(); });
+
+    function filterTemplates(cat, btn) {
+      document.querySelectorAll('#templateTabs .tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      const filtered = cat === 'all' ? templates : templates.filter(t => t.category === cat);
+      document.getElementById('templateGrid').innerHTML = filtered.map(t => `
+        <div class="template-card animate-fade-in-up">
+          <div class="template-card-preview" style="background:linear-gradient(135deg, ${t.color}22, ${t.color}44)">
+            <span style="font-size:4rem">${t.icon}</span>
+          </div>
+          <div class="template-card-body">
+            <h3>${t.name}</h3><p>${t.desc}</p>
+            <div class="template-card-footer">
+              <span class="badge ${t.premium ? 'badge-warning' : 'badge-primary'}">${t.premium ? '⭐ Premium' : 'ฟรี'}</span>
+              <a href="builder.html?template=${t.id}" class="btn btn-sm btn-secondary">ใช้ Template</a>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
